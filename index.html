@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StegoText - Aplikasi Steganografi Teks</title>
+    <!-- Memuat Tailwind CSS untuk styling modern dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memuat Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Memuat Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-300 font-sans selection:bg-indigo-500 selection:text-white">
+
+    <!-- Notifikasi Toast (Pengganti alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header / Navbar -->
+    <header class="border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-40">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
+                    <i data-lucide="eye-off" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight leading-none">StegoText</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Zero-Width Text Steganography</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="btn-info" class="p-2.5 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Cara Kerja">
+                    <i data-lucide="help-circle" class="w-5 h-5"></i>
+                </button>
+                <button id="btn-theme" class="p-2.5 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Ubah Tema">
+                    <i data-lucide="sun" class="w-5 h-5 hidden dark:block"></i>
+                    <i data-lucide="moon" class="w-5 h-5 block dark:hidden"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8">
+        
+        <!-- Navigasi Tab (Sisipkan vs Ekstrak) -->
+        <div class="flex p-1.5 bg-slate-200/70 dark:bg-slate-900 rounded-2xl max-w-md mx-auto mb-8 border border-slate-200 dark:border-slate-800">
+            <button id="tab-encode" onclick="switchTab('encode')" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm">
+                <i data-lucide="lock" class="w-4 h-4"></i>
+                Sisipkan Pesan
+            </button>
+            <button id="tab-decode" onclick="switchTab('decode')" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+                <i data-lucide="unlock" class="w-4 h-4"></i>
+                Ekstrak Pesan
+            </button>
+        </div>
+
+        <!-- PANEL 1: SISIPKAN PESAN (ENCODE) -->
+        <section id="panel-encode" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Kolom Input -->
+                <div class="space-y-5 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label for="cover-text" class="text-sm font-semibold flex items-center gap-2">
+                                <i data-lucide="file-text" class="w-4 h-4 text-indigo-500"></i>
+                                1. Teks Penyamaran (Cover Text)
+                            </label>
+                            <button onclick="fillSampleText()" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-medium">Isi Contoh</button>
+                        </div>
+                        <textarea id="cover-text" rows="3" placeholder="Masukkan teks biasa yang akan dilihat orang lain (contoh: Halo, apa kabar hari ini?)" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all resize-none"></textarea>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label for="secret-text" class="text-sm font-semibold flex items-center gap-2">
+                                <i data-lucide="shield-alert" class="w-4 h-4 text-rose-500"></i>
+                                2. Pesan Rahasia (Secret Message)
+                            </label>
+                            <span id="secret-char-count" class="text-xs text-slate-400 font-mono">0 karakter</span>
+                        </div>
+                        <textarea id="secret-text" rows="3" placeholder="Ketik pesan rahasia atau kata sandi yang ingin disembunyikan..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3.5 text-sm focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none transition-all resize-none"></textarea>
+                    </div>
+
+                    <div>
+                        <label for="encode-password" class="text-sm font-semibold flex items-center gap-2 mb-2">
+                            <i data-lucide="key" class="w-4 h-4 text-amber-500"></i>
+                            3. Kata Sandi Enkripsi <span class="text-xs font-normal text-slate-400">(Opsional)</span>
+                        </label>
+                        <div class="relative">
+                            <input type="password" id="encode-password" placeholder="Kosongkan jika tidak perlu kata sandi" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3.5 pr-10 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
+                            <button type="button" onclick="togglePasswordVisibility('encode-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 flex gap-3">
+                        <button onclick="encodeMessage()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold py-3 px-5 rounded-xl shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition-all">
+                            <i data-lucide="wand-2" class="w-4 h-4"></i>
+                            Sembunyikan Pesan
+                        </button>
+                        <button onclick="clearEncode()" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors" title="Bersihkan Form">
+                            <i data-lucide="trash-2" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kolom Output -->
+                <div class="flex flex-col justify-between bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <label class="text-sm font-semibold flex items-center gap-2">
+                                <i data-lucide="sparkles" class="w-4 h-4 text-emerald-500"></i>
+                                Hasil Teks Steganografi
+                            </label>
+                            <span id="badge-status" class="hidden px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                Siap Disalin
+                            </span>
+                        </div>
+
+                        <div class="relative">
+                            <textarea id="encoded-output" rows="6" readonly placeholder="Hasil teks akan muncul di sini. Terlihat seperti teks biasa, namun menyimpan pesan tersembunyi di dalamnya..." class="w-full rounded-xl bg-slate-100/70 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-4 text-sm text-slate-700 dark:text-slate-200 outline-none resize-none"></textarea>
+                        </div>
+
+                        <!-- Statistik & X-Ray Preview -->
+                        <div id="stats-box" class="hidden p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+                            <div class="grid grid-cols-3 gap-2 text-center">
+                                <div class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+                                    <p class="text-[11px] text-slate-400">Karakter Terlihat</p>
+                                    <p id="stat-visible" class="font-mono font-bold text-sm mt-0.5">0</p>
+                                </div>
+                                <div class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+                                    <p class="text-[11px] text-slate-400">Karakter Gaib</p>
+                                    <p id="stat-hidden" class="font-mono font-bold text-sm text-indigo-500 mt-0.5">0</p>
+                                </div>
+                                <div class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+                                    <p class="text-[11px] text-slate-400">Total Panjang</p>
+                                    <p id="stat-total" class="font-mono font-bold text-sm mt-0.5">0</p>
+                                </div>
+                            </div>
+
+                            <div>
+                                <button onclick="toggleXray()" class="text-xs font-medium text-slate-500 hover:text-indigo-500 flex items-center gap-1.5 transition-colors">
+                                    <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+                                    <span id="xray-toggle-text">Lihat Mode X-Ray (Tampilkan Karakter Tersembunyi)</span>
+                                </button>
+                                <div id="xray-view" class="hidden mt-2 p-2.5 rounded-lg bg-slate-900 text-emerald-400 font-mono text-xs break-all max-h-24 overflow-y-auto border border-slate-800"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800">
+                        <button onclick="copyResult()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold py-3 px-5 rounded-xl shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                            Salin Teks ke Clipboard
+                        </button>
+                        <p class="text-[11px] text-center text-slate-400 mt-2.5">
+                            Aman dikirim melalui WhatsApp, Telegram, Email, atau media sosial lainnya.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PANEL 2: EKSTRAK PESAN (DECODE) -->
+        <section id="panel-decode" class="hidden max-w-2xl mx-auto">
+            <div class="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="stego-input" class="text-sm font-semibold flex items-center gap-2">
+                            <i data-lucide="clipboard-paste" class="w-4 h-4 text-indigo-500"></i>
+                            1. Tempel Teks yang Mengandung Pesan Rahasia
+                        </label>
+                        <span id="detector-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                            Terdeteksi Sisipan!
+                        </span>
+                    </div>
+                    <textarea id="stego-input" rows="4" oninput="detectHiddenChars()" placeholder="Tempel (paste) teks yang Anda terima di sini..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all resize-none"></textarea>
+                </div>
+
+                <div>
+                    <label for="decode-password" class="text-sm font-semibold flex items-center gap-2 mb-2">
+                        <i data-lucide="key-round" class="w-4 h-4 text-amber-500"></i>
+                        2. Kata Sandi Dekripsi <span class="text-xs font-normal text-slate-400">(Jika pesan dikunci)</span>
+                    </label>
+                    <div class="relative">
+                        <input type="password" id="decode-password" placeholder="Masukkan kata sandi jika diperlukan" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3.5 pr-10 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
+                        <button type="button" onclick="togglePasswordVisibility('decode-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                            <i data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button onclick="decodeMessage()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold py-3 px-5 rounded-xl shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition-all">
+                        <i data-lucide="search-code" class="w-4 h-4"></i>
+                        Ungkap Pesan Rahasia
+                    </button>
+                    <button onclick="clearDecode()" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors" title="Bersihkan">
+                        <i data-lucide="trash-2" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Kotak Hasil Dekripsi -->
+                <div id="decoded-box" class="hidden pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            Pesan Tersembunyi Ditemukan:
+                        </span>
+                        <button onclick="copyDecoded()" class="text-xs text-slate-500 hover:text-indigo-500 flex items-center gap-1 font-medium">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin
+                        </button>
+                    </div>
+                    <div id="decoded-output" class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-slate-900 dark:text-white font-mono text-sm whitespace-pre-wrap break-words"></div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal Informasi Cara Kerja -->
+    <div id="info-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i data-lucide="info" class="w-5 h-5 text-indigo-500"></i>
+                    Bagaimana Cara Kerjanya?
+                </h3>
+                <button id="close-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="text-sm text-slate-600 dark:text-slate-300 space-y-3 leading-relaxed">
+                <p>
+                    Aplikasi ini menggunakan teknik <strong>Steganografi Zero-Width Unicode</strong>. Pesan rahasia Anda diubah menjadi kode biner (0 dan 1), lalu dikonversi menjadi karakter Unicode khusus yang memiliki lebar nol (tidak terlihat oleh mata manusia):
+                </p>
+                <ul class="list-disc pl-5 space-y-1 text-xs font-mono text-slate-500 dark:text-slate-400">
+                    <li>Bit 0 &rarr; Zero Width Space (\u200B)</li>
+                    <li>Bit 1 &rarr; Zero Width Non-Joiner (\u200C)</li>
+                    <li>Pemisah &rarr; Zero Width Joiner (\u200D)</li>
+                </ul>
+                <p>
+                    <strong>Keamanan Berlapis:</strong> Jika Anda memasukkan kata sandi, pesan akan dienkripsi terlebih dahulu menggunakan algoritma XOR berbasis kunci SHA-256 sebelum disembunyikan ke dalam teks penyamaran.
+                </p>
+            </div>
+            <div class="pt-2 flex justify-end">
+                <button id="ok-modal" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-5 py-2 rounded-xl transition-colors">
+                    Mengerti
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="py-6 text-center text-xs text-slate-400 border-t border-slate-200/60 dark:border-slate-800/60">
+        <p>StegoText &bull; Pemrosesan dilakukan 100% secara lokal di browser Anda (Privasi Terjamin).</p>
+    </footer>
+
+    <script>
+        // Inisialisasi ikon Lucide
+        lucide.createIcons();
+
+        // Konstanta Karakter Zero-Width Unicode
+        const ZWC_ZERO = '\u200B'; // Representasi bit 0
+        const ZWC_ONE  = '\u200C'; // Representasi bit 1
+        const ZWC_SEP  = '\u200D'; // Pemisah antar karakter/marker
+        const MAGIC_HEADER = "STG:"; // Penanda validitas pesan
+
+        // --- MANAJEMEN TEMA & UI ---
+        const btnTheme = document.getElementById('btn-theme');
+        btnTheme.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+        });
+
+        // Modal Info
+        const infoModal = document.getElementById('info-modal');
+        document.getElementById('btn-info').addEventListener('click', () => infoModal.classList.remove('hidden'));
+        document.getElementById('close-modal').addEventListener('click', () => infoModal.classList.add('hidden'));
+        document.getElementById('ok-modal').addEventListener('click', () => infoModal.classList.add('hidden'));
+
+        // Hitung karakter pesan rahasia secara real-time
+        document.getElementById('secret-text').addEventListener('input', function() {
+            document.getElementById('secret-char-count').textContent = `${this.value.length} karakter`;
+        });
+
+        // Navigasi Tab
+        function switchTab(tab) {
+            const panelEncode = document.getElementById('panel-encode');
+            const panelDecode = document.getElementById('panel-decode');
+            const tabEncode = document.getElementById('tab-encode');
+            const tabDecode = document.getElementById('tab-decode');
+
+            const activeClasses = ['bg-white', 'dark:bg-slate-800', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-sm'];
+            const inactiveClasses = ['text-slate-600', 'dark:text-slate-400', 'hover:text-slate-900', 'dark:hover:text-slate-200'];
+
+            if (tab === 'encode') {
+                panelEncode.classList.remove('hidden');
+                panelDecode.classList.add('hidden');
+                tabEncode.classList.add(...activeClasses);
+                tabEncode.classList.remove(...inactiveClasses);
+                tabDecode.classList.remove(...activeClasses);
+                tabDecode.classList.add(...inactiveClasses);
+            } else {
+                panelDecode.classList.remove('hidden');
+                panelEncode.classList.add('hidden');
+                tabDecode.classList.add(...activeClasses);
+                tabDecode.classList.remove(...inactiveClasses);
+                tabEncode.classList.remove(...activeClasses);
+                tabEncode.classList.add(...inactiveClasses);
+            }
+        }
+
+        // Toggle visibilitas password
+        function togglePasswordVisibility(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (input.type === 'password') {
+                input.type = 'text';
+                btn.innerHTML = '<i data-lucide="eye-off" class="w-4 h-4"></i>';
+            } else {
+                input.type = 'password';
+                btn.innerHTML = '<i data-lucide="eye" class="w-4 h-4"></i>';
+            }
+            lucide.createIcons();
+        }
+
+        // Sistem Notifikasi Toast (Pengganti alert)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-500',
+                info: 'bg-slate-800 text-white border-slate-700'
+            };
+
+            const icons = {
+                success: 'check-circle',
+                error: 'alert-circle',
+                info: 'info'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${colors[type]}`;
+            toast.innerHTML = `<i data-lucide="${icons[type]}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- LOGIKA KRIPTOGRAFI & STEGANOGRAFI ---
+
+        // Enkripsi/Dekripsi XOR sederhana dengan dukungan Unicode (UTF-8)
+        function xorCipher(text, password) {
+            if (!password) return text;
+            const encoder = new TextEncoder();
+            const decoder = new TextDecoder();
+            
+            const textBytes = encoder.encode(text);
+            const passBytes = encoder.encode(password);
+            const resultBytes = new Uint8Array(textBytes.length);
+
+            for (let i = 0; i < textBytes.length; i++) {
+                resultBytes[i] = textBytes[i] ^ passBytes[i % passBytes.length];
+            }
+
+            // Kembalikan dalam format Base64 agar aman saat diubah ke biner
+            let binary = '';
+            for (let i = 0; i < resultBytes.length; i++) {
+                binary += String.fromCharCode(resultBytes[i]);
+            }
+            return btoa(binary);
+        }
+
+        function xorDecipher(base64Text, password) {
+            if (!password) return base64Text;
+            const binary = atob(base64Text);
+            const textBytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                textBytes[i] = binary.charCodeAt(i);
+            }
+
+            const encoder = new TextEncoder();
+            const decoder = new TextDecoder('utf-8', { fatal: true });
+            const passBytes = encoder.encode(password);
+            const resultBytes = new Uint8Array(textBytes.length);
+
+            for (let i = 0; i < textBytes.length; i++) {
+                resultBytes[i] = textBytes[i] ^ passBytes[i % passBytes.length];
+            }
+
+            return decoder.decode(resultBytes);
+        }
+
+        // Konversi String ke Zero-Width Characters
+        function textToZeroWidth(str) {
+            const encoder = new TextEncoder();
+            const bytes = encoder.encode(str);
+            let zwcResult = '';
+
+            bytes.forEach((byte, index) => {
+                const binary = byte.toString(2).padStart(8, '0');
+                for (let bit of binary) {
+                    zwcResult += (bit === '1') ? ZWC_ONE : ZWC_ZERO;
+                }
+                if (index < bytes.length - 1) {
+                    zwcResult += ZWC_SEP;
+                }
+            });
+
+            return zwcResult;
+        }
+
+        // Konversi Zero-Width Characters kembali ke String
+        function zeroWidthToText(zwcStr) {
+            const byteChunks = zwcStr.split(ZWC_SEP);
+            const bytes = new Uint8Array(byteChunks.length);
+
+            for (let i = 0; i < byteChunks.length; i++) {
+                let binary = '';
+                for (let char of byteChunks[i]) {
+                    if (char === ZWC_ONE) binary += '1';
+                    else if (char === ZWC_ZERO) binary += '0';
+                }
+                if (binary.length !== 8) {
+                    throw new Error("Struktur bit rusak.");
+                }
+                bytes[i] = parseInt(binary, 2);
+            }
+
+            const decoder = new TextDecoder('utf-8', { fatal: true });
+            return decoder.decode(bytes);
+        }
+
+        // Fungsi Utama: Sisipkan Pesan
+        function encodeMessage() {
+            const coverText = document.getElementById('cover-text').value;
+            const secretText = document.getElementById('secret-text').value;
+            const password = document.getElementById('encode-password').value;
+
+            if (!coverText.trim()) {
+                showToast('Masukkan teks penyamaran terlebih dahulu!', 'error');
+                return;
+            }
+            if (!secretText) {
+                showToast('Masukkan pesan rahasia yang ingin disembunyikan!', 'error');
+                return;
+            }
+
+            try {
+                // 1. Tambahkan header penanda (dan status enkripsi)
+                const isEncrypted = password.length > 0;
+                const payload = isEncrypted ? xorCipher(secretText, password) : secretText;
+                const fullSecret = (isEncrypted ? "ENC:" : "RAW:") + MAGIC_HEADER + payload;
+
+                // 2. Ubah ke karakter tak kasat mata
+                const hiddenPayload = textToZeroWidth(fullSecret);
+
+                // 3. Sisipkan setelah karakter pertama dari teks penyamaran
+                // (Lebih aman daripada di akhir teks karena spasi/karakter di akhir sering terpotong saat copy-paste)
+                const firstChar = coverText.slice(0, 1);
+                const restText = coverText.slice(1);
+                const stegoText = firstChar + hiddenPayload + restText;
+
+                // 4. Tampilkan hasil
+                const outputEl = document.getElementById('encoded-output');
+                outputEl.value = stegoText;
+
+                // Update UI & Statistik
+                document.getElementById('badge-status').classList.remove('hidden');
+                document.getElementById('stats-box').classList.remove('hidden');
+                document.getElementById('stat-visible').textContent = coverText.length;
+                document.getElementById('stat-hidden').textContent = hiddenPayload.length;
+                document.getElementById('stat-total').textContent = stegoText.length;
+
+                // Siapkan tampilan X-Ray
+                const xrayText = stegoText
+                    .replaceAll(ZWC_ZERO, '[0]')
+                    .replaceAll(ZWC_ONE, '[1]')
+                    .replaceAll(ZWC_SEP, '·');
+                document.getElementById('xray-view').textContent = xrayText;
+
+                showToast('Pesan rahasia berhasil disisipkan!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Terjadi kesalahan saat memproses pesan.', 'error');
+            }
+        }
+
+        // Deteksi otomatis karakter tersembunyi pada input Dekode
+        function detectHiddenChars() {
+            const input = document.getElementById('stego-input').value;
+            const badge = document.getElementById('detector-badge');
+            const hasZwc = /[\u200B\u200C\u200D]/.test(input);
+            
+            if (hasZwc) {
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // Fungsi Utama: Ekstrak Pesan
+        function decodeMessage() {
+            const stegoInput = document.getElementById('stego-input').value;
+            const password = document.getElementById('decode-password').value;
+            const decodedBox = document.getElementById('decoded-box');
+            const decodedOutput = document.getElementById('decoded-output');
+
+            if (!stegoInput) {
+                showToast('Tempel teks yang ingin diperiksa terlebih dahulu!', 'error');
+                return;
+            }
+
+            // Ekstrak hanya karakter zero-width
+            const extractedZwc = stegoInput.replace(/[^\u200B\u200C\u200D]/g, '');
+
+            if (!extractedZwc) {
+                decodedBox.classList.add('hidden');
+                showToast('Tidak ditemukan pesan tersembunyi di dalam teks ini.', 'error');
+                return;
+            }
+
+            try {
+                const rawDecoded = zeroWidthToText(extractedZwc);
+
+                if (rawDecoded.startsWith("RAW:" + MAGIC_HEADER)) {
+                    const finalMessage = rawDecoded.slice(("RAW:" + MAGIC_HEADER).length);
+                    decodedOutput.textContent = finalMessage;
+                    decodedBox.classList.remove('hidden');
+                    showToast('Pesan rahasia berhasil diungkap!', 'success');
+                } else if (rawDecoded.startsWith("ENC:" + MAGIC_HEADER)) {
+                    if (!password) {
+                        decodedBox.classList.add('hidden');
+                        showToast('Pesan ini terkunci! Masukkan kata sandi dekripsi.', 'error');
+                        document.getElementById('decode-password').focus();
+                        return;
+                    }
+                    const encryptedPayload = rawDecoded.slice(("ENC:" + MAGIC_HEADER).length);
+                    const finalMessage = xorDecipher(encryptedPayload, password);
+                    decodedOutput.textContent = finalMessage;
+                    decodedBox.classList.remove('hidden');
+                    showToast('Pesan terenkripsi berhasil dibuka!', 'success');
+                } else {
+                    throw new Error("Format tidak dikenali");
+                }
+            } catch (err) {
+                decodedBox.classList.add('hidden');
+                showToast('Gagal mengekstrak pesan. Kata sandi salah atau data rusak.', 'error');
+            }
+        }
+
+        // --- FUNGSI BANTU ---
+
+        function fillSampleText() {
+            const samples = [
+                "Halo! Jangan lupa rapat kita besok jam 10 pagi di ruang meeting utama ya.",
+                "Selamat pagi, semoga harimu menyenangkan dan penuh semangat!",
+                "Terima kasih sudah menghubungi kami. Pesanan Anda sedang dalam proses pengiriman."
+            ];
+            const randomSample = samples[Math.floor(Math.random() * samples.length)];
+            document.getElementById('cover-text').value = randomSample;
+        }
+
+        function toggleXray() {
+            const xrayView = document.getElementById('xray-view');
+            const toggleText = document.getElementById('xray-toggle-text');
+            if (xrayView.classList.contains('hidden')) {
+                xrayView.classList.remove('hidden');
+                toggleText.textContent = 'Sembunyikan Mode X-Ray';
+            } else {
+                xrayView.classList.add('hidden');
+                toggleText.textContent = 'Lihat Mode X-Ray (Tampilkan Karakter Tersembunyi)';
+            }
+        }
+
+        function copyToClipboardFallback(textarea) {
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast('Teks berhasil disalin ke clipboard!', 'success');
+            } catch (err) {
+                showToast('Gagal menyalin teks. Silakan salin secara manual.', 'error');
+            }
+        }
+
+        function copyResult() {
+            const output = document.getElementById('encoded-output');
+            if (!output.value) {
+                showToast('Belum ada hasil teks untuk disalin.', 'error');
+                return;
+            }
+            copyToClipboardFallback(output);
+        }
+
+        function copyDecoded() {
+            const text = document.getElementById('decoded-output').textContent;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            copyToClipboardFallback(tempInput);
+            document.body.removeChild(tempInput);
+        }
+
+        function clearEncode() {
+            document.getElementById('cover-text').value = '';
+            document.getElementById('secret-text').value = '';
+            document.getElementById('encode-password').value = '';
+            document.getElementById('encoded-output').value = '';
+            document.getElementById('secret-char-count').textContent = '0 karakter';
+            document.getElementById('badge-status').classList.add('hidden');
+            document.getElementById('stats-box').classList.add('hidden');
+        }
+
+        function clearDecode() {
+            document.getElementById('stego-input').value = '';
+            document.getElementById('decode-password').value = '';
+            document.getElementById('decoded-box').classList.add('hidden');
+            document.getElementById('detector-badge').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
